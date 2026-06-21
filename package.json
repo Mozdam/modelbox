@@ -1,0 +1,14 @@
+{
+  "name": "modelbox",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Universal OpenAI-protocol proxy for payload capture and mock/passthrough debugging",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "analyze:prompt": "node src/analyze-log.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

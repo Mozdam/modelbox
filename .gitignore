@@ -1,0 +1,5 @@
+logs/
+*.log
+modelbox.profiles.json
+.DS_Store
+node_modules/

@@ -1,0 +1,1866 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ModelBox</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap');
+
+:root {
+  --bg: #0a0a0f;
+  --bg-elevated: #12121a;
+  --bg-card: #181822;
+  --bg-input: #1e1e2a;
+  --border: #2a2a3a;
+  --border-focus: #6366f1;
+  --text: #e4e4ef;
+  --text-dim: #8888a0;
+  --text-muted: #55556a;
+  --accent: #6366f1;
+  --accent-hover: #818cf8;
+  --accent-dim: rgba(99,102,241,0.12);
+  --green: #34d399;
+  --green-dim: rgba(52,211,153,0.12);
+  --amber: #fbbf24;
+  --amber-dim: rgba(251,191,36,0.12);
+  --red: #f87171;
+  --red-dim: rgba(248,113,113,0.12);
+  --cyan: #22d3ee;
+  --cyan-dim: rgba(34,211,238,0.12);
+  --radius: 10px;
+  --radius-sm: 6px;
+  --font-mono: 'JetBrains Mono', 'SF Mono', monospace;
+  --font-sans: 'DM Sans', system-ui, sans-serif;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: var(--font-sans);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(99,102,241,0.08), transparent),
+    radial-gradient(ellipse 60% 40% at 80% 100%, rgba(34,211,238,0.05), transparent);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.app { position: relative; z-index: 1; }
+
+/* ===== Header ===== */
+.header {
+  height: 48px;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(12px);
+  background: rgba(10,10,15,0.85);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.logo {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: -0.5px;
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  user-select: none;
+}
+
+.logo svg { flex-shrink: 0; }
+
+.header-spacer { flex: 1; }
+
+.header-btn {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  color: var(--text-dim);
+  transition: all 0.15s;
+  position: relative;
+}
+
+.header-btn:hover {
+  color: var(--text);
+  background: var(--bg-card);
+  border-color: var(--border);
+}
+
+.header-btn svg { display: block; }
+
+/* Mode button in header - wider, shows dot + text */
+.mode-btn {
+  width: auto;
+  padding: 0 12px;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+}
+
+.mode-btn .mode-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  animation: pulse 2s infinite;
+}
+
+.mode-btn .mode-dot.mock { background: var(--amber); }
+.mode-btn .mode-dot.passthrough { background: var(--green); }
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+/* ===== Mode Popover ===== */
+.popover-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 199;
+  display: none;
+}
+
+.popover-backdrop.open { display: block; }
+
+.popover {
+  position: fixed;
+  top: 52px;
+  right: 0;
+  width: 280px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+  z-index: 200;
+  padding: 16px;
+  display: none;
+}
+
+.popover.open { display: block; }
+
+.popover-section {
+  margin-bottom: 14px;
+}
+
+.popover-section:last-child { margin-bottom: 0; }
+
+.popover-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.popover-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.popover-label-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.popover-label-desc {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 2px;
+  line-height: 1.4;
+}
+
+/* ===== Toggle (44x24) ===== */
+.toggle {
+  width: 44px;
+  height: 24px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  cursor: pointer;
+  position: relative;
+  transition: all 0.2s;
+  flex-shrink: 0;
+}
+
+.toggle.on {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.toggle::after {
+  content: '';
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  top: 2px;
+  left: 2px;
+  transition: transform 0.2s;
+}
+
+.toggle.on::after { transform: translateX(20px); }
+
+/* ===== Main ===== */
+.main {
+  padding: 20px 24px;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+/* ===== Toolbar ===== */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.search-input {
+  flex: 1;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+  color: var(--text);
+  font-size: 13px;
+  font-family: var(--font-mono);
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.search-input:focus {
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px var(--accent-dim);
+}
+
+.filter-chip {
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-dim);
+  transition: all 0.2s;
+  font-family: var(--font-sans);
+}
+
+.filter-chip:hover { color: var(--text); border-color: var(--text-dim); }
+.filter-chip.active {
+  background: var(--accent-dim);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.refresh-btn {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  color: var(--text-dim);
+  transition: all 0.2s;
+}
+
+.refresh-btn:hover {
+  color: var(--text);
+  border-color: var(--text-dim);
+}
+
+.refresh-btn svg { display: block; }
+
+.live-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--green);
+  font-family: var(--font-mono);
+  padding: 4px 10px;
+  border-radius: 4px;
+  background: var(--green-dim);
+}
+
+.live-indicator .live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--green);
+  animation: pulse 1.5s infinite;
+}
+
+/* ===== Log Table ===== */
+.log-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.log-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.log-table th {
+  text-align: left;
+  padding: 10px 12px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font-mono);
+}
+
+.log-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  vertical-align: top;
+}
+
+.log-table tr { cursor: pointer; transition: background 0.15s; }
+.log-table tbody tr:hover { background: var(--accent-dim); }
+
+.dir-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.dir-badge.request { background: var(--cyan-dim); color: var(--cyan); }
+.dir-badge.response { background: var(--green-dim); color: var(--green); }
+
+.mode-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.mode-badge.mock { background: var(--amber-dim); color: var(--amber); }
+.mode-badge.passthrough { background: var(--green-dim); color: var(--green); }
+
+.trace-id {
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.trace-id:hover { text-decoration: underline; }
+
+/* ===== Empty State ===== */
+.empty {
+  text-align: center;
+  padding: 80px 20px;
+  color: var(--text-muted);
+}
+
+.empty-icon {
+  margin-bottom: 16px;
+  opacity: 0.3;
+}
+
+.empty-icon svg { display: inline-block; }
+
+.empty-text { font-size: 14px; margin-bottom: 8px; }
+.empty-hint { font-size: 12px; color: var(--text-muted); opacity: 0.6; }
+
+/* ===== Detail Panel ===== */
+.detail-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.6);
+  backdrop-filter: blur(4px);
+  z-index: 200;
+  display: none;
+  align-items: stretch;
+  justify-content: flex-end;
+}
+
+.detail-overlay.open { display: flex; }
+
+.detail-panel {
+  width: 680px;
+  max-width: 90vw;
+  background: var(--bg-elevated);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: slideIn 0.25s ease;
+}
+
+@keyframes slideIn {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+.detail-header {
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.detail-header h3 {
+  font-size: 14px;
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+.detail-close {
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  padding: 4px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.detail-close:hover { color: var(--text); }
+
+.detail-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 24px;
+}
+
+.detail-meta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.meta-item {
+  background: var(--bg-card);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+}
+
+.meta-key {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  margin-bottom: 4px;
+}
+
+.meta-value {
+  font-size: 13px;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  word-break: break-all;
+}
+
+.json-viewer {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 16px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+  max-height: 60vh;
+  overflow-y: auto;
+  color: var(--text-dim);
+}
+
+.json-key { color: var(--accent); }
+.json-string { color: var(--green); }
+.json-number { color: var(--amber); }
+.json-bool { color: var(--cyan); }
+.json-null { color: var(--red); }
+
+.card-title {
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-dim);
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.card-title svg { flex-shrink: 0; }
+
+/* ===== Drawers ===== */
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.5);
+  z-index: 299;
+  display: none;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+
+.drawer-backdrop.open {
+  display: block;
+  opacity: 1;
+}
+
+.drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  height: 100vh;
+  background: var(--bg-elevated);
+  border-left: 1px solid var(--border);
+  z-index: 300;
+  display: flex;
+  flex-direction: column;
+  transform: translateX(100%);
+  transition: transform 0.3s ease;
+  overflow: hidden;
+}
+
+.drawer.open { transform: translateX(0); }
+
+.drawer-header {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+
+.drawer-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.drawer-close {
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  transition: all 0.15s;
+}
+
+.drawer-close:hover {
+  color: var(--text);
+  background: var(--bg-card);
+}
+
+.drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px;
+}
+
+/* ===== Collapsible ===== */
+.collapsible {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  margin-bottom: 8px;
+  overflow: hidden;
+  transition: border-color 0.2s;
+}
+
+.collapsible:hover { border-color: rgba(99,102,241,0.2); }
+
+.collapsible-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.15s;
+}
+
+.collapsible-header:hover { background: rgba(99,102,241,0.04); }
+
+.collapsible-chevron {
+  color: var(--text-muted);
+  transition: transform 0.25s ease;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+
+.collapsible.open .collapsible-chevron { transform: rotate(90deg); }
+
+.collapsible-title {
+  font-size: 13px;
+  font-weight: 600;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.collapsible-title svg { flex-shrink: 0; }
+
+.collapsible-summary {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.collapsible-body {
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height 0.35s ease;
+}
+
+.collapsible.open .collapsible-body { max-height: 2000px; }
+
+.collapsible-content { padding: 0 14px 12px; }
+
+/* ===== Form ===== */
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.form-group { display: flex; flex-direction: column; gap: 4px; }
+.form-group.full { grid-column: 1 / -1; }
+
+.form-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+}
+
+.form-input, .form-select {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+  color: var(--text);
+  font-size: 12px;
+  font-family: var(--font-mono);
+  outline: none;
+  transition: border-color 0.2s;
+  width: 100%;
+}
+
+.form-input:focus, .form-select:focus {
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px var(--accent-dim);
+}
+
+.form-select { cursor: pointer; appearance: none; }
+
+/* ===== Buttons ===== */
+.btn {
+  padding: 6px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  font-family: var(--font-sans);
+  transition: all 0.2s;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+}
+
+.btn-primary:hover {
+  background: var(--accent-hover);
+  box-shadow: 0 4px 12px rgba(99,102,241,0.3);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+}
+
+.btn-ghost:hover {
+  color: var(--text);
+  border-color: var(--text-dim);
+}
+
+.btn-sm { padding: 4px 10px; font-size: 11px; }
+
+.actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 14px;
+  justify-content: flex-end;
+}
+
+/* ===== Profile List ===== */
+.profile-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  margin-bottom: 6px;
+  transition: all 0.2s;
+  background: var(--bg-input);
+}
+
+.profile-item:hover { border-color: var(--text-muted); }
+
+.profile-item.active {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+}
+
+.profile-info { flex: 1; min-width: 0; }
+
+.profile-name {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 1px;
+}
+
+.profile-url {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-active-badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--accent);
+  color: #fff;
+  white-space: nowrap;
+}
+
+.profile-actions {
+  display: flex;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.profile-btn {
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-dim);
+  transition: all 0.15s;
+  font-family: var(--font-sans);
+}
+
+.profile-btn:hover { color: var(--text); border-color: var(--text-dim); }
+.profile-btn.activate { border-color: var(--green); color: var(--green); }
+.profile-btn.activate:hover { background: var(--green-dim); }
+.profile-btn.edit { border-color: var(--cyan); color: var(--cyan); }
+.profile-btn.edit:hover { background: var(--cyan-dim); }
+.profile-btn.delete { border-color: var(--red); color: var(--red); }
+.profile-btn.delete:hover { background: var(--red-dim); }
+
+/* ===== Guide ===== */
+.guide-desc { font-size: 13px; color: var(--text-dim); margin-bottom: 16px; line-height: 1.5; }
+
+.guide-field { margin-bottom: 14px; }
+
+.guide-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+  font-family: var(--font-mono);
+}
+
+.guide-value {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--cyan);
+  position: relative;
+  word-break: break-all;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.guide-value-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+.guide-copy-inline {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-dim);
+  transition: all 0.15s;
+  font-family: var(--font-sans);
+  flex-shrink: 0;
+  margin-left: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.guide-copy-inline:hover { color: var(--text); border-color: var(--text-dim); }
+
+.guide-code {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-dim);
+  overflow-x: auto;
+  white-space: pre;
+  margin: 0;
+}
+
+.guide-copy {
+  margin-top: 6px;
+  padding: 3px 10px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-dim);
+  transition: all 0.15s;
+  font-family: var(--font-sans);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.guide-copy:hover { color: var(--text); border-color: var(--text-dim); }
+
+.guide-tabs {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 0;
+  background: var(--bg-input);
+  border-radius: 6px 6px 0 0;
+  padding: 3px 3px 0;
+}
+
+.guide-tab {
+  padding: 6px 14px;
+  border-radius: 4px 4px 0 0;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  border: none;
+  background: none;
+  color: var(--text-dim);
+  transition: all 0.15s;
+  font-family: var(--font-sans);
+}
+
+.guide-tab:hover { color: var(--text); }
+.guide-tab.active { background: var(--bg); color: var(--accent); }
+
+.guide-panel { display: none; }
+.guide-panel.active { display: block; }
+.guide-panel .guide-code { border-radius: 0 0 var(--radius-sm) var(--radius-sm); border-top: none; }
+
+/* ===== Toast ===== */
+.toast {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  padding: 12px 20px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 500;
+  z-index: 500;
+  transform: translateY(80px);
+  opacity: 0;
+  transition: all 0.3s;
+  font-family: var(--font-sans);
+}
+
+.toast.show { transform: translateY(0); opacity: 1; }
+.toast.success { background: var(--green-dim); color: var(--green); border: 1px solid var(--green); }
+.toast.error { background: var(--red-dim); color: var(--red); border: 1px solid var(--red); }
+
+/* ===== Scrollbar ===== */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+/* ===== Responsive ===== */
+@media (max-width: 768px) {
+  .header { padding: 0 16px; }
+  .main { padding: 16px; }
+  .form-grid { grid-template-columns: 1fr; }
+  .detail-panel { width: 100vw; }
+  .drawer { width: 100vw !important; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- ===== Header ===== -->
+  <header class="header">
+    <div class="logo">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10 2L18 6.5V13.5L10 18L2 13.5V6.5L10 2Z"/>
+        <path d="M10 18V11"/>
+        <path d="M18 6.5L10 11L2 6.5"/>
+      </svg>
+      ModelBox
+    </div>
+    <div class="header-spacer"></div>
+
+    <!-- Mode indicator button -->
+    <button class="header-btn mode-btn" id="modeBtn" onclick="toggleModePopover()">
+      <span class="mode-dot" id="headerModeDot"></span>
+      <span id="headerModeText">--</span>
+    </button>
+
+    <!-- Settings gear -->
+    <button class="header-btn" id="settingsBtn" onclick="openDrawer('settings')" title="设置">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>
+      </svg>
+    </button>
+
+    <!-- Help/Info -->
+    <button class="header-btn" id="helpBtn" onclick="openDrawer('help')" title="Agent 接入指南">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"/>
+        <path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3"/>
+        <line x1="12" y1="17" x2="12.01" y2="17"/>
+      </svg>
+    </button>
+  </header>
+
+  <!-- ===== Mode Popover ===== -->
+  <div class="popover-backdrop" id="popoverBackdrop" onclick="closeModePopover()"></div>
+  <div class="popover" id="modePopover">
+    <div class="popover-section">
+      <div class="popover-row">
+        <div class="popover-label">
+          <div class="popover-label-title">Mock / 透传</div>
+          <div class="popover-label-desc">Mock 返回调试摘要，透传转发到上游</div>
+        </div>
+        <div class="toggle" id="popoverModeToggle" onclick="toggleMode()"></div>
+      </div>
+    </div>
+    <div class="popover-section">
+      <div class="popover-row">
+        <div class="popover-label">
+          <div class="popover-label-title">抓包</div>
+          <div class="popover-label-desc">记录请求与响应数据</div>
+        </div>
+        <div class="toggle" id="popoverCaptureToggle" onclick="toggleCapture()"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Main: Traffic/Flow Page ===== -->
+  <main class="main">
+    <div class="toolbar">
+      <input class="search-input" id="searchInput" placeholder="搜索 traceId、路径、模型...">
+      <button class="filter-chip active" data-dir="" onclick="setFilter(this)">全部</button>
+      <button class="filter-chip" data-dir="request" onclick="setFilter(this)">请求</button>
+      <button class="filter-chip" data-dir="response" onclick="setFilter(this)">响应</button>
+      <button class="refresh-btn" onclick="loadLogs()" title="刷新">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="23 4 23 10 17 10"/>
+          <path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/>
+        </svg>
+      </button>
+      <span class="live-indicator" id="liveIndicator" style="display:none"><span class="live-dot"></span>LIVE</span>
+    </div>
+    <div class="log-card">
+      <table class="log-table">
+        <thead>
+          <tr>
+            <th>方向</th>
+            <th>模式</th>
+            <th>Trace ID</th>
+            <th>路径</th>
+            <th>模型</th>
+            <th>状态码</th>
+            <th>时间</th>
+          </tr>
+        </thead>
+        <tbody id="logBody"></tbody>
+      </table>
+      <div class="empty" id="logEmpty" style="display:none">
+        <div class="empty-icon">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+        </div>
+        <div class="empty-text">暂无流量数据</div>
+        <div class="empty-hint">通过 ModelBox 发送请求后，数据将在此展示</div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ===== Detail Panel ===== -->
+<div class="detail-overlay" id="detailOverlay" onclick="closeDetailOutside(event)">
+  <div class="detail-panel">
+    <div class="detail-header">
+      <h3 id="detailTitle">记录详情</h3>
+      <button class="detail-close" onclick="closeDetail()">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+    <div class="detail-body">
+      <div class="detail-meta" id="detailMeta"></div>
+      <div class="card-title">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <line x1="16" y1="13" x2="8" y2="13"/>
+          <line x1="16" y1="17" x2="8" y2="17"/>
+        </svg>
+        数据内容
+      </div>
+      <div class="json-viewer" id="detailJson"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Settings Drawer ===== -->
+<div class="drawer-backdrop" id="settingsBackdrop" onclick="closeDrawer('settings')"></div>
+<div class="drawer" id="settingsDrawer" style="width:400px">
+  <div class="drawer-header">
+    <span class="drawer-title">设置</span>
+    <button class="drawer-close" onclick="closeDrawer('settings')">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="18" y1="6" x2="6" y2="18"/>
+        <line x1="6" y1="6" x2="18" y2="18"/>
+      </svg>
+    </button>
+  </div>
+  <div class="drawer-body">
+    <!-- 上游服务配置 -->
+    <div class="collapsible" id="collapsible-profiles">
+      <div class="collapsible-header" onclick="toggleCollapsible('collapsible-profiles')">
+        <span class="collapsible-chevron">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="9 18 15 12 9 6"/>
+          </svg>
+        </span>
+        <span class="collapsible-title">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+            <path d="M7 11V7a5 5 0 0110 0v4"/>
+          </svg>
+          上游服务配置
+        </span>
+        <span class="collapsible-summary" id="profilesSummary">未配置</span>
+      </div>
+      <div class="collapsible-body">
+        <div class="collapsible-content">
+          <div id="profilesList"></div>
+          <div style="margin-top:16px;display:flex;gap:8px">
+            <button class="btn btn-primary btn-sm" onclick="showProfileForm()">+ 添加配置</button>
+          </div>
+          <div id="profileFormCard" style="display:none;margin-top:16px">
+            <div style="font-size:13px;font-weight:600;color:var(--text-dim);margin-bottom:12px;display:flex;align-items:center;gap:8px">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/>
+                <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
+              </svg>
+              <span id="profileFormTitle">添加配置</span>
+            </div>
+            <input type="hidden" id="pfId">
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label">配置名称</label>
+                <input class="form-input" id="pfName" placeholder="例如：OpenAI / Gemini / 本地模型">
+              </div>
+              <div class="form-group">
+                <label class="form-label">上游地址</label>
+                <input class="form-input" id="pfUpstreamUrl" placeholder="https://api.openai.com">
+              </div>
+              <div class="form-group">
+                <label class="form-label">API KEY</label>
+                <input class="form-input" id="pfUpstreamKey" type="password" placeholder="sk-...">
+              </div>
+              <div class="form-group">
+                <label class="form-label">模型</label>
+                <input class="form-input" id="pfModel" placeholder="gpt-4o / gemini-2.0-flash / deepseek-chat">
+              </div>
+              <div class="form-group">
+                <label class="form-label">路径前缀剥离</label>
+                <input class="form-input" id="pfStripPrefix" placeholder="留空不剥离，如 /v1">
+                <div style="font-size:10px;color:var(--text-muted);margin-top:2px;line-height:1.4">从请求路径中去除的前缀。示例：请求 /v1/chat/completions，若上游地址已含 /v1 则填 /v1 以避免路径重复</div>
+              </div>
+            </div>
+            <div class="actions">
+              <button class="btn btn-ghost" onclick="hideProfileForm()">取消</button>
+              <button class="btn btn-primary" onclick="saveProfile()">保存</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 其他设置 -->
+    <div class="collapsible" id="collapsible-other">
+      <div class="collapsible-header" onclick="toggleCollapsible('collapsible-other')">
+        <span class="collapsible-chevron">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="9 18 15 12 9 6"/>
+          </svg>
+        </span>
+        <span class="collapsible-title">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>
+          </svg>
+          其他设置
+        </span>
+        <span class="collapsible-summary" id="otherSummary">已折叠</span>
+      </div>
+      <div class="collapsible-body">
+        <div class="collapsible-content">
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label">最大抓包字节数</label>
+              <input class="form-input" id="cfgMaxCapture" type="number" placeholder="2097152">
+            </div>
+            <div class="form-group">
+              <label class="form-label">日志文件</label>
+              <input class="form-input" id="cfgLogFile" placeholder="./logs/modelbox.jsonl">
+            </div>
+          </div>
+          <div class="actions">
+            <button class="btn btn-primary" onclick="saveOtherSettings()">保存设置</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Help/Guide Drawer ===== -->
+<div class="drawer-backdrop" id="helpBackdrop" onclick="closeDrawer('help')"></div>
+<div class="drawer" id="helpDrawer" style="width:520px">
+  <div class="drawer-header">
+    <span class="drawer-title">Agent 接入指南</span>
+    <button class="drawer-close" onclick="closeDrawer('help')">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="18" y1="6" x2="6" y2="18"/>
+        <line x1="6" y1="6" x2="18" y2="18"/>
+      </svg>
+    </button>
+  </div>
+  <div class="drawer-body">
+    <p class="guide-desc">将你的 Agent 或 OpenAI 兼容客户端指向 ModelBox 即可抓包调试，无需修改代码逻辑。</p>
+    <div class="guide-field">
+      <div class="guide-label">Base URL</div>
+      <div class="guide-value">
+        <span class="guide-value-text" id="guideBaseUrl">--</span>
+        <button class="guide-copy-inline" onclick="copyGuide('guideBaseUrl')">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+            <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>
+          </svg>
+          复制
+        </button>
+      </div>
+    </div>
+    <div class="guide-field">
+      <div class="guide-label">API Key</div>
+      <div class="guide-value">
+        <span class="guide-value-text" id="guideApiKey">modelbox-local</span>
+        <button class="guide-copy-inline" onclick="copyGuide('guideApiKey')">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+            <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>
+          </svg>
+          复制
+        </button>
+      </div>
+    </div>
+    <div class="guide-field">
+      <div class="guide-label">OpenAI SDK 示例</div>
+      <pre class="guide-code" id="guideCodeOpenAI">--</pre>
+      <button class="guide-copy" onclick="copyGuide('guideCodeOpenAI')">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+          <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>
+        </svg>
+        复制
+      </button>
+    </div>
+    <div class="guide-tabs">
+      <button class="guide-tab active" onclick="showGuideTab(this, 'openclaw')">OpenClaw</button>
+      <button class="guide-tab" onclick="showGuideTab(this, 'curl')">cURL</button>
+    </div>
+    <div class="guide-panel active" id="guidePanel-openclaw">
+      <pre class="guide-code" id="guideCodeOpenClaw">--</pre>
+      <button class="guide-copy" onclick="copyGuide('guideCodeOpenClaw')">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+          <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>
+        </svg>
+        复制
+      </button>
+    </div>
+    <div class="guide-panel" id="guidePanel-curl">
+      <pre class="guide-code" id="guideCodeCurl">--</pre>
+      <button class="guide-copy" onclick="copyGuide('guideCodeCurl')">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+          <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>
+        </svg>
+        复制
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Toast ===== -->
+<div class="toast" id="toast"></div>
+
+<script>
+const API = '';
+let currentState = {};
+let currentFilter = '';
+let allRecords = [];
+let profilesData = { profiles: [], activeProfileId: null };
+
+// ===== Mode Popover =====
+function toggleModePopover() {
+  const popover = document.getElementById('modePopover');
+  const backdrop = document.getElementById('popoverBackdrop');
+  const isOpen = popover.classList.contains('open');
+  if (isOpen) {
+    closeModePopover();
+  } else {
+    // Position popover below the mode button
+    const btn = document.getElementById('modeBtn');
+    const rect = btn.getBoundingClientRect();
+    popover.style.top = (rect.bottom + 8) + 'px';
+    popover.style.right = (window.innerWidth - rect.right) + 'px';
+    popover.classList.add('open');
+    backdrop.classList.add('open');
+  }
+}
+
+function closeModePopover() {
+  document.getElementById('modePopover').classList.remove('open');
+  document.getElementById('popoverBackdrop').classList.remove('open');
+}
+
+// ===== Drawers =====
+function openDrawer(name) {
+  const backdrop = document.getElementById(name + 'Backdrop');
+  const drawer = document.getElementById(name + 'Drawer');
+  backdrop.classList.add('open');
+  // Force reflow for animation
+  void drawer.offsetWidth;
+  drawer.classList.add('open');
+  if (name === 'settings') {
+    loadProfiles();
+  }
+  if (name === 'help') {
+    renderGuide();
+  }
+}
+
+function closeDrawer(name) {
+  const backdrop = document.getElementById(name + 'Backdrop');
+  const drawer = document.getElementById(name + 'Drawer');
+  drawer.classList.remove('open');
+  setTimeout(() => {
+    backdrop.classList.remove('open');
+  }, 300);
+}
+
+// ===== Collapsible =====
+function toggleCollapsible(id) {
+  const el = document.getElementById(id);
+  el.classList.toggle('open');
+}
+
+// ===== API helpers =====
+async function api(path, opts = {}) {
+  const res = await fetch(API + path, opts);
+  return res.json();
+}
+
+function showToast(msg, type = 'success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast ' + type + ' show';
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ===== State =====
+async function loadState() {
+  try {
+    const data = await api('/admin/state');
+    currentState = data;
+    renderState(data);
+  } catch (e) {
+    showToast('加载状态失败: ' + e.message, 'error');
+  }
+}
+
+function renderState(s) {
+  // Header mode indicator
+  const dot = document.getElementById('headerModeDot');
+  const txt = document.getElementById('headerModeText');
+  dot.className = 'mode-dot ' + s.mode;
+  txt.textContent = s.mode === 'mock' ? 'Mock' : '透传';
+
+  // Popover mode toggle
+  const modeToggle = document.getElementById('popoverModeToggle');
+  if (s.mode === 'passthrough') {
+    modeToggle.classList.add('on');
+  } else {
+    modeToggle.classList.remove('on');
+  }
+
+  // Popover capture toggle
+  const cap = document.getElementById('popoverCaptureToggle');
+  cap.classList.toggle('on', s.capture);
+
+  // Other settings
+  document.getElementById('cfgMaxCapture').value = s.maxCaptureBytes || '';
+  document.getElementById('cfgLogFile').value = s.logFile || '';
+}
+
+async function toggleMode() {
+  const newMode = currentState.mode === 'mock' ? 'passthrough' : 'mock';
+  try {
+    const data = await api('/admin/state', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: newMode }),
+    });
+    currentState = data;
+    renderState(data);
+    showToast('已切换到 ' + (newMode === 'mock' ? 'Mock' : '透传') + ' 模式');
+  } catch (e) {
+    showToast('切换失败: ' + e.message, 'error');
+  }
+}
+
+async function toggleCapture() {
+  const newCapture = !currentState.capture;
+  try {
+    const data = await api('/admin/state', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ capture: newCapture }),
+    });
+    currentState = data;
+    renderState(data);
+    showToast('抓包已' + (newCapture ? '开启' : '关闭'));
+  } catch (e) {
+    showToast('操作失败: ' + e.message, 'error');
+  }
+}
+
+async function saveOtherSettings() {
+  const body = {
+    maxCaptureBytes: parseInt(document.getElementById('cfgMaxCapture').value) || undefined,
+    logFile: document.getElementById('cfgLogFile').value || undefined,
+  };
+  try {
+    const data = await api('/admin/state', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    currentState = data;
+    renderState(data);
+    showToast('设置已保存');
+  } catch (e) {
+    showToast('保存失败: ' + e.message, 'error');
+  }
+}
+
+// ===== Profiles =====
+async function loadProfiles() {
+  try {
+    const data = await api('/admin/profiles');
+    profilesData = data;
+    renderProfiles();
+  } catch (e) {
+    showToast('加载配置失败: ' + e.message, 'error');
+  }
+}
+
+function renderProfiles() {
+  const container = document.getElementById('profilesList');
+  const profiles = profilesData.profiles || [];
+  const activeId = profilesData.activeProfileId;
+
+  // Update collapsible summary
+  const summary = document.getElementById('profilesSummary');
+  const activeProfile = profiles.find(p => p.id === activeId);
+  if (activeProfile) {
+    summary.textContent = activeProfile.name + (activeProfile.model ? ' / ' + activeProfile.model : '');
+  } else if (profiles.length) {
+    summary.textContent = profiles.length + ' 个配置';
+  } else {
+    summary.textContent = '未配置';
+  }
+
+  if (!profiles.length) {
+    container.innerHTML = '<div style="color:var(--text-muted);font-size:13px;padding:8px 0">暂无上游配置，点击下方按钮添加。</div>';
+    return;
+  }
+
+  container.innerHTML = profiles.map(p => {
+    const isActive = p.id === activeId;
+    const modelTag = p.model ? '<span style="color:var(--cyan);margin-left:8px;font-size:11px">' + escHtml(p.model) + '</span>' : '';
+    return '<div class="profile-item' + (isActive ? ' active' : '') + '" data-pid="' + p.id + '">' +
+      '<div class="profile-info">' +
+        '<div class="profile-name">' + escHtml(p.name) + modelTag + '</div>' +
+        '<div class="profile-url">' + escHtml(p.upstreamBaseUrl || '(未设置)') + (p.upstreamStripPrefix ? ' [' + escHtml(p.upstreamStripPrefix) + ']' : '') + '</div>' +
+      '</div>' +
+      (isActive ? '<span class="profile-active-badge">使用中</span>' : '') +
+      '<div class="profile-actions">' +
+        (!isActive ? '<button class="profile-btn activate" data-action="activate" data-pid="' + p.id + '">启用</button>' : '') +
+        '<button class="profile-btn edit" data-action="edit" data-pid="' + p.id + '">编辑</button>' +
+        '<button class="profile-btn delete" data-action="delete" data-pid="' + p.id + '">删除</button>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+}
+
+// Event delegation for profile buttons
+document.getElementById('profilesList').addEventListener('click', function(e) {
+  const btn = e.target.closest('.profile-btn');
+  if (!btn) return;
+  const action = btn.getAttribute('data-action');
+  const pid = btn.getAttribute('data-pid');
+  if (!action || !pid) return;
+  if (action === 'activate') activateProfile(pid);
+  else if (action === 'edit') editProfile(pid);
+  else if (action === 'delete') deleteProfile(pid);
+});
+
+function showProfileForm(profile) {
+  const card = document.getElementById('profileFormCard');
+  card.style.display = '';
+  document.getElementById('pfId').value = profile ? profile.id : '';
+  document.getElementById('pfName').value = profile ? profile.name : '';
+  document.getElementById('pfUpstreamUrl').value = profile ? profile.upstreamBaseUrl : '';
+  document.getElementById('pfUpstreamKey').value = '';
+  document.getElementById('pfUpstreamKey').placeholder = (profile && profile.hasUpstreamApiKey) ? '(已设置)' : 'sk-...';
+  document.getElementById('pfModel').value = profile ? (profile.model || '') : '';
+  document.getElementById('pfStripPrefix').value = profile ? profile.upstreamStripPrefix : '';
+  document.getElementById('profileFormTitle').textContent = profile ? '编辑配置' : '添加配置';
+  document.getElementById('pfName').focus();
+}
+
+function hideProfileForm() {
+  document.getElementById('profileFormCard').style.display = 'none';
+}
+
+async function saveProfile() {
+  const id = document.getElementById('pfId').value;
+  const body = {
+    action: id ? 'update' : 'add',
+    name: document.getElementById('pfName').value,
+    upstreamBaseUrl: document.getElementById('pfUpstreamUrl').value,
+    upstreamApiKey: document.getElementById('pfUpstreamKey').value,
+    upstreamStripPrefix: document.getElementById('pfStripPrefix').value,
+    model: document.getElementById('pfModel').value,
+  };
+  if (id) body.id = id;
+  try {
+    const data = await api('/admin/profiles', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    profilesData = data;
+    renderProfiles();
+    hideProfileForm();
+    renderGuide();
+    showToast(id ? '配置已更新' : '配置已添加');
+    await loadState();
+  } catch (e) {
+    showToast('保存失败: ' + e.message, 'error');
+  }
+}
+
+function editProfile(id) {
+  const profile = (profilesData.profiles || []).find(p => p.id === id);
+  if (profile) showProfileForm(profile);
+}
+
+async function activateProfile(id) {
+  try {
+    const data = await api('/admin/profiles', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'activate', id }),
+    });
+    profilesData = { profiles: data.profiles, activeProfileId: data.activeProfileId };
+    renderProfiles();
+    renderGuide();
+    if (data.state) {
+      currentState = data.state;
+      renderState(data.state);
+    } else {
+      await loadState();
+    }
+    showToast('已切换到透传模式');
+  } catch (e) {
+    showToast('切换失败: ' + e.message, 'error');
+  }
+}
+
+async function deleteProfile(id) {
+  const profile = (profilesData.profiles || []).find(p => p.id === id);
+  if (!profile) return;
+  if (!confirm('确定删除配置「' + profile.name + '」？')) return;
+  try {
+    const data = await api('/admin/profiles', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'delete', id }),
+    });
+    profilesData = data;
+    renderProfiles();
+    showToast('配置已删除');
+    await loadState();
+  } catch (e) {
+    showToast('删除失败: ' + e.message, 'error');
+  }
+}
+
+// ===== Logs =====
+async function loadLogs() {
+  try {
+    const params = new URLSearchParams();
+    if (currentFilter) params.set('direction', currentFilter);
+    params.set('limit', '500');
+    const data = await api('/admin/logs?' + params.toString());
+    allRecords = data.records || [];
+    renderLogs(allRecords);
+  } catch (e) {
+    showToast('加载日志失败: ' + e.message, 'error');
+  }
+}
+
+function renderLogs(records) {
+  const body = document.getElementById('logBody');
+  const empty = document.getElementById('logEmpty');
+
+  if (!records.length) {
+    body.innerHTML = '';
+    empty.style.display = '';
+    return;
+  }
+  empty.style.display = 'none';
+
+  body.innerHTML = records.map((r, idx) => {
+    const dir = r.direction || '--';
+    const mode = r.mode || '--';
+    const tid = r.traceId || '--';
+    const p = r.path || '--';
+    const model = r.summary?.model || (r.body && r.body.model) || '--';
+    const status = r.status != null ? r.status : '--';
+    const ts = r.ts ? r.ts.replace('T', ' ').slice(0, 19) : '--';
+    return '<tr data-idx="' + idx + '" data-tid="' + escHtml(tid) + '" data-dir="' + dir + '">' +
+      '<td><span class="dir-badge ' + dir + '">' + dir + '</span></td>' +
+      '<td><span class="mode-badge ' + mode + '">' + mode + '</span></td>' +
+      '<td><span class="trace-id">' + escHtml(tid.slice(0, 24)) + '</span></td>' +
+      '<td>' + escHtml(p) + '</td>' +
+      '<td>' + escHtml(model) + '</td>' +
+      '<td>' + status + '</td>' +
+      '<td style="color:var(--text-muted)">' + ts + '</td>' +
+      '</tr>';
+  }).join('');
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function setFilter(el) {
+  document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  currentFilter = el.dataset.dir;
+  loadLogs();
+}
+
+// Search
+document.getElementById('searchInput').addEventListener('input', function() {
+  const q = this.value.toLowerCase();
+  if (!q) { renderLogs(allRecords); return; }
+  const filtered = allRecords.filter(r => {
+    return (r.traceId || '').toLowerCase().includes(q)
+      || (r.path || '').toLowerCase().includes(q)
+      || ((r.summary?.model || r.body?.model || '')).toLowerCase().includes(q);
+  });
+  renderLogs(filtered);
+});
+
+// Event delegation for log table rows
+document.getElementById('logBody').addEventListener('click', function(e) {
+  const row = e.target.closest('tr');
+  if (!row) return;
+  const tid = row.getAttribute('data-tid');
+  const dir = row.getAttribute('data-dir');
+  if (tid) openDetail(tid, dir);
+});
+
+// ===== Detail Panel =====
+async function openDetail(traceId, direction) {
+  const overlay = document.getElementById('detailOverlay');
+  const meta = document.getElementById('detailMeta');
+  const jsonEl = document.getElementById('detailJson');
+  const title = document.getElementById('detailTitle');
+
+  title.textContent = '追踪: ' + traceId.slice(0, 30);
+
+  let records = allRecords.filter(r => r.traceId === traceId);
+  if (!records.length) {
+    try {
+      const data = await api('/admin/logs?traceId=' + encodeURIComponent(traceId) + '&limit=10');
+      records = data.records || [];
+    } catch { records = []; }
+  }
+
+  if (!records.length) {
+    meta.innerHTML = '';
+    jsonEl.textContent = '未找到该追踪的数据。';
+    overlay.classList.add('open');
+    return;
+  }
+
+  const metaHtml = [];
+  for (const r of records) {
+    metaHtml.push(
+      '<div class="meta-item"><div class="meta-key">方向</div><div class="meta-value"><span class="dir-badge ' + r.direction + '">' + r.direction + '</span></div></div>',
+      '<div class="meta-item"><div class="meta-key">路径</div><div class="meta-value">' + escHtml(r.path || '--') + '</div></div>',
+      '<div class="meta-item"><div class="meta-key">模式</div><div class="meta-value"><span class="mode-badge ' + r.mode + '">' + r.mode + '</span></div></div>',
+      '<div class="meta-item"><div class="meta-key">状态码</div><div class="meta-value">' + (r.status ?? '--') + '</div></div>',
+      '<div class="meta-item"><div class="meta-key">模型</div><div class="meta-value">' + escHtml(r.summary?.model || r.body?.model || '--') + '</div></div>',
+      '<div class="meta-item"><div class="meta-key">时间</div><div class="meta-value">' + escHtml((r.ts || '--').replace('T', ' ').slice(0, 19)) + '</div></div>',
+    );
+  }
+  meta.innerHTML = metaHtml.join('');
+
+  const target = records.find(r => r.direction === direction) || records[0];
+  jsonEl.innerHTML = syntaxHighlight(JSON.stringify(target, null, 2));
+
+  overlay.classList.add('open');
+}
+
+function closeDetail() {
+  document.getElementById('detailOverlay').classList.remove('open');
+}
+
+function closeDetailOutside(e) {
+  if (e.target === document.getElementById('detailOverlay')) closeDetail();
+}
+
+function syntaxHighlight(jsonStr) {
+  return jsonStr.replace(
+    /&/g, '&amp;'
+  ).replace(
+    /</g, '&lt;'
+  ).replace(
+    />/g, '&gt;'
+  ).replace(
+    /"([^"\\]*(?:\\.[^"\\]*)*)"(\\s*:)?/g,
+    function(match, content, colon) {
+      if (colon) return '<span class="json-key">"' + content + '"</span>' + colon;
+      return '<span class="json-string">"' + content + '"</span>';
+    }
+  ).replace(
+    /\b(true|false|null)\b/g,
+    '<span class="json-bool">$1</span>'
+  ).replace(
+    /\b(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\b/g,
+    '<span class="json-number">$1</span>'
+  );
+}
+
+// ===== Guide =====
+function renderGuide() {
+  const host = location.host || '127.0.0.1:8787';
+  const baseUrl = location.protocol + '//' + host + '/v1';
+  const apiKey = 'modelbox-local';
+  const activeProfile = (profilesData.profiles || []).find(p => p.id === profilesData.activeProfileId);
+  const model = (activeProfile && activeProfile.model) || 'debug-model';
+
+  document.getElementById('guideBaseUrl').textContent = baseUrl;
+  document.getElementById('guideApiKey').textContent = apiKey;
+
+  document.getElementById('guideCodeOpenAI').textContent =
+    'import OpenAI from "openai";\n' +
+    '\n' +
+    'const client = new OpenAI({\n' +
+    '  baseURL: "' + baseUrl + '",\n' +
+    '  apiKey: "' + apiKey + '"\n' +
+    '});\n' +
+    '\n' +
+    'const resp = await client.chat.completions.create({\n' +
+    '  model: "' + model + '",\n' +
+    '  messages: [{ role: "user", content: "hello" }]\n' +
+    '});';
+
+  document.getElementById('guideCodeOpenClaw').textContent =
+    '# 配置 provider\n' +
+    'openclaw config set models.providers.modelbox --json \'\n' +
+    '  \'{"baseUrl": "' + baseUrl + '",\n' +
+    '    "api": "openai-responses",\n' +
+    '    "apiKey": "' + apiKey + '",\n' +
+    '    "models": [{\n' +
+    '      "id": "' + model + '",\n' +
+    '      "name": "' + model + '",\n' +
+    '      "reasoning": false,\n' +
+    '      "input": ["text", "image"],\n' +
+    '      "cost": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 },\n' +
+    '      "contextWindow": 1000000,\n' +
+    '      "maxTokens": 131072\n' +
+    '    }]\'\n' +
+    '\n' +
+    '# 切换使用\n' +
+    '/model modelbox/' + model;
+
+  document.getElementById('guideCodeCurl').textContent =
+    'curl -X POST ' + baseUrl + '/chat/completions \\\n' +
+    '  -H "Content-Type: application/json" \\\n' +
+    '  -H "Authorization: Bearer ' + apiKey + '" \\\n' +
+    '  -d \'{"model": "' + model + '",\n' +
+    '    "messages": [{"role": "user", "content": "hello"}]\'';
+}
+
+function showGuideTab(el, tab) {
+  el.parentElement.querySelectorAll('.guide-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.querySelectorAll('.guide-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('guidePanel-' + tab).classList.add('active');
+}
+
+function copyGuide(elId) {
+  const el = document.getElementById(elId);
+  const text = el.textContent || el.innerText;
+  navigator.clipboard.writeText(text).then(() => {
+    showToast('已复制到剪贴板');
+  }).catch(() => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    document.execCommand('copy');
+    sel.removeAllRanges();
+    showToast('已复制到剪贴板');
+  });
+}
+
+// ===== Init =====
+loadState();
+loadProfiles();
+renderGuide();
+loadLogs();
+
+// Auto-refresh logs every 5 seconds
+setInterval(() => {
+  loadLogs();
+}, 5000);
+
+// Show live indicator
+setInterval(() => {
+  const indicator = document.getElementById('liveIndicator');
+  indicator.style.display = '';
+}, 1000);
+</script>
+</body>
+</html>
